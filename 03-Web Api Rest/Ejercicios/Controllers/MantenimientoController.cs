@@ -1,10 +1,12 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Authorization;
 using EjerciciosApi.Data;
 using EjerciciosApi.Models;
 using EjerciciosApi.Dtos;
 namespace EjerciciosApi.Controllers
 {
+    [Authorize]
     [ApiController]
     [Route("api/[controller]")]
     public class MantenimientoController : ControllerBase
@@ -15,6 +17,7 @@ namespace EjerciciosApi.Controllers
             _context = context;
         }
         [HttpPost]
+
         public async Task<ActionResult<OrdenMantenimientoOutputDto>> CrearOrdenMantenimiento(OrdenMantenimientoInputDto dto)
         {
             if (string.IsNullOrWhiteSpace(dto.Equipo))
@@ -45,6 +48,7 @@ namespace EjerciciosApi.Controllers
             return Ok(outputDto);
         }
         [HttpGet]
+        [Authorize(Roles = "Operario,Supervisor")]
         public async Task<ActionResult<IEnumerable<OrdenMantenimientoOutputDto>>> GetOrdenesMantenimiento()
         {
             var ordenesDto =await _context.OrdenesMantenimiento
@@ -61,11 +65,10 @@ namespace EjerciciosApi.Controllers
                 .ToListAsync();
             return Ok(ordenesDto);
         }
+        [Authorize(Roles = "Supervisor")]
         [HttpPut("{id}/estado")]
         public async Task<ActionResult<OrdenMantenimientoOutputDto>> CambiarEstadoOrdenMantenimiento(int id, [FromBody] OrdenMantenimientoUpdateDto dto)
         {
-            if (!string.Equals(dto.RolUsuario,"Supervisor", StringComparison.OrdinalIgnoreCase))
-                return Unauthorized(new { mensaje = "Acceso denegado: solo un Supervisor puede modificar el estado de la orden."});
             var estadoMantenimiento = await _context.OrdenesMantenimiento
                 .FirstOrDefaultAsync(mantenimiento => mantenimiento.Id == id);
             if (estadoMantenimiento == null)
@@ -86,11 +89,10 @@ namespace EjerciciosApi.Controllers
             };
             return Ok(OutputDto);
         }
+        [Authorize(Roles = "Supervisor")]
         [HttpDelete("{id}")]
-        public async Task<ActionResult<OrdenMantenimientoOutputDto>>  EliminarOrdenMantenimiento(int id, [FromQuery] string rolUsuario = "")
+        public async Task<IActionResult> EliminarOrdenMantenimiento(int id)
         {
-            if (!string.Equals(rolUsuario,"Supervisor", StringComparison.OrdinalIgnoreCase))
-                return Unauthorized(new { mensaje = "Acceso denegado: solo un Supervisor puede eliminar órdenes de mantenimiento"});
             var OrdenMantenimiento = await _context.OrdenesMantenimiento
                 .FirstOrDefaultAsync(mantenimiento => mantenimiento.Id == id);
             if (OrdenMantenimiento == null)
