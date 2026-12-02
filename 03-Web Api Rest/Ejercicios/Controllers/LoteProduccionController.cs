@@ -1,10 +1,12 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Authorization;
 using EjerciciosApi.Data;
 using EjerciciosApi.Models;
 using EjerciciosApi.Dtos;
 namespace EjerciciosApi.Controllers
 {
+    [Authorize]
     [ApiController]
     [Route("api/[controller]")]
     public class LoteProduccionController : ControllerBase
@@ -15,6 +17,7 @@ namespace EjerciciosApi.Controllers
             _context = context;
         }
         [HttpPost]
+        [Authorize(Roles = "Operario,Supervisor")]
         public async Task<ActionResult<LoteProduccionOutputDto>> Crear(LoteProduccionInputDto dto)
         {
             if (string.IsNullOrWhiteSpace(dto.CodigoLote))
@@ -44,6 +47,7 @@ namespace EjerciciosApi.Controllers
             return Ok(outputDto);
         }
         [HttpGet]
+        [Authorize(Roles = "Operario,Supervisor")]
         public async Task<ActionResult<IEnumerable<LoteProduccionOutputDto>>> GetLotesProduccion()
         {
             var lotesDto = await _context.LotesProduccion
@@ -59,6 +63,7 @@ namespace EjerciciosApi.Controllers
             return Ok(lotesDto);
         }
         [HttpGet("{id}")]
+        [Authorize(Roles = "Operario,Supervisor")]
         public async Task<ActionResult<LoteProduccionOutputDto>> SearchLotesProduccion(int id)
         {
             var lotesDto = await _context.LotesProduccion
@@ -78,6 +83,7 @@ namespace EjerciciosApi.Controllers
             return Ok(lotesDto);
         }
         [HttpPut("{id}")]
+        [Authorize(Roles = "Supervisor")]
         public async Task<ActionResult<LoteProduccionOutputDto>> UpdateLotesProduccion(int id, LoteProduccionUpdateDto dto)
         {
             var loteExistente = await _context.LotesProduccion
@@ -105,6 +111,7 @@ namespace EjerciciosApi.Controllers
             return Ok(outputDto);
         }
         [HttpDelete("{id}")]
+        [Authorize(Roles = "Supervisor")]
         public async Task<IActionResult> DeleteLotesProduccion(int id)
         {
             var loteExistente = await _context.LotesProduccion
