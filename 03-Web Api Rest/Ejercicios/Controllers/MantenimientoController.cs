@@ -17,7 +17,7 @@ namespace EjerciciosApi.Controllers
             _context = context;
         }
         [HttpPost]
-
+        [Authorize(Roles = "Operario,Supervisor")]
         public async Task<ActionResult<OrdenMantenimientoOutputDto>> CrearOrdenMantenimiento(OrdenMantenimientoInputDto dto)
         {
             if (string.IsNullOrWhiteSpace(dto.Equipo))
