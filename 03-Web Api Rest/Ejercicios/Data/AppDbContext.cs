@@ -11,5 +11,7 @@ namespace EjerciciosApi.Data
         public DbSet<OrdenMantenimiento> OrdenesMantenimiento { get; set; }
         public DbSet<ControlCalidad> ControlesCalidad { get; set; }
         public DbSet<LoteProduccion> LotesProduccion { get; set; }
+        public DbSet<Proveedor> Proveedores { get; set; }
+        public DbSet<EntregasMateriaPrima> Entregas { get; set; }
     }
 }
