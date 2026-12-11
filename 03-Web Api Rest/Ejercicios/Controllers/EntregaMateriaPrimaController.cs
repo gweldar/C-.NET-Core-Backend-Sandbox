@@ -18,17 +18,24 @@ namespace EjerciciosApi.Controllers
         }
         [HttpPost]
         [Authorize(Roles = "Operario,Supervisor")]
-        public async Task<ActionResult<EntregaMateriaPrimaOutputDto>> InputProveedor(EntregaMateriaPrimaInputDto dto)
+        public async Task<ActionResult<EntregaMateriaPrimaOutputDto>> RegistrarEntrega(EntregaMateriaPrimaInputDto dto)
         {
             if (string.IsNullOrWhiteSpace(dto.Material))
                 return BadRequest("El nombre de la materia prima no puede estar vacío");
             if (dto.CantidadKg <= 0)
                 return BadRequest("La cantidad de kg no puede ser cero o negativa");
+            var proveedor = await _context.Proveedores
+                .FirstOrDefaultAsync(p => p.Id == dto.ProveedorId);
+            if (proveedor == null)
+                return NotFound($"No existe ningún proveedor con ID {dto.ProveedorId}");
+            if (!proveedor.EstadoOperativo)
+                return BadRequest("No se pueden registrar entregas de un proveedor inactivo");
             var nuevaEntrega = new EntregaMateriaPrima
             {
                 Material = dto.Material,
                 CantidadKg = dto.CantidadKg,
-                FechaRecepcion = DateTime.Now
+                FechaRecepcion = DateTime.Now,
+                ProveedorId = dto.ProveedorId
             };
             _context.Entregas.Add(nuevaEntrega);
             await _context.SaveChangesAsync();
@@ -37,7 +44,9 @@ namespace EjerciciosApi.Controllers
                 Id = nuevaEntrega.Id,
                 Material = nuevaEntrega.Material,
                 CantidadKg = nuevaEntrega.CantidadKg,
-                FechaRecepcion = nuevaEntrega.FechaRecepcion
+                FechaRecepcion = nuevaEntrega.FechaRecepcion,
+                ProveedorId = nuevaEntrega.ProveedorId,
+                NombreProveedor = proveedor.NombreEmpresa
             };
             return Ok(outputDto);
         }
@@ -47,16 +56,42 @@ namespace EjerciciosApi.Controllers
         {
             var entregasDto = await _context.Entregas
                 .AsNoTracking()
+                .OrderByDescending(entrega => entrega.FechaRecepcion)
                 .Select(entrega => new EntregaMateriaPrimaOutputDto
                 {
                     Id = entrega.Id,
                     Material = entrega.Material,
                     CantidadKg = entrega.CantidadKg,
-                    FechaRecepcion = entrega.FechaRecepcion
-                    // falta el campo de la foreign key de la tabla de proveedores, para ver todas   
+                    FechaRecepcion = entrega.FechaRecepcion,
+                    ProveedorId = entrega.ProveedorId,
+                    NombreProveedor = entrega.Proveedor!.NombreEmpresa   
                 })
-                .OrderByDescending(entrega => entrega.FechaRecepcion)
                 .ToListAsync();
+            return Ok(entregasDto);
+        }
+        [HttpGet("proveedor/{proveedorId}")]
+        [Authorize(Roles = "Operario,Supervisor")]
+        public async Task<ActionResult<IEnumerable<EntregaMateriaPrimaOutputDto>>> GetEntregasPorProveedor(int proveedorId)
+        {
+            var proveedor = await _context.Proveedores
+                .AnyAsync(p => p.Id == proveedorId);
+            if (!proveedor)
+                return NotFound($"No se encontró el proveedor con ID {proveedorId}" );
+           var entregasDto = await _context.Entregas
+            .AsNoTracking()
+            .Where(entregas => entregas.ProveedorId == proveedorId)
+            .OrderByDescending(entregas => entregas.FechaRecepcion)
+            .Select(entrega => new EntregaMateriaPrimaOutputDto
+            {
+                Id = entrega.Id,
+                Material = entrega.Material,
+                CantidadKg = entrega.CantidadKg,
+                FechaRecepcion = entrega.FechaRecepcion,
+                ProveedorId = entrega.ProveedorId,
+                NombreProveedor = entrega.Proveedor!.NombreEmpresa
+            })
+            .ToListAsync();
+
             return Ok(entregasDto);
         }
     }
