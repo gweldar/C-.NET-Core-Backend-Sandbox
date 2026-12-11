@@ -17,7 +17,7 @@ namespace EjerciciosApi.Controllers
             _context = context;
         }
         [HttpPost]
-        [Authorize(Roles = "Supervisor")]
+        [Authorize(Roles = "Operario,Supervisor")]
         public async Task<ActionResult<ProveedorOutputDto>> InputProveedor(ProveedorInputDto dto)
         {
             if (string.IsNullOrWhiteSpace(dto.NombreEmpresa))
@@ -56,13 +56,13 @@ namespace EjerciciosApi.Controllers
                     NombreEmpresa = proveedor.NombreEmpresa,
                     Cif = proveedor.Cif,
                     EstadoOperativo = proveedor.EstadoOperativo,
-                    //falta total entregas = autocalculado de la foregin key de la tabla de entregas
+                    TotalEntregas = proveedor.Entregas.Count()
                 })
                 .ToListAsync();
             return Ok(proveedoresDto);
         }
-        [Authorize(Roles = "Supervisor")]
         [HttpPut("{id}/estado")]
+        [Authorize(Roles = "Supervisor")]
         public async Task<ActionResult<ProveedorOutputDto>> CambiarEstadoProveedor(int id, [FromBody] ProveedorDeleteDto dto)
         {
             var proveedor = await _context.Proveedores
@@ -73,13 +73,14 @@ namespace EjerciciosApi.Controllers
                 return BadRequest(new { mensaje = "El CIF no puede estar vacío" });
             proveedor.EstadoOperativo = dto.EstadoOperativo!.Value;
             await _context.SaveChangesAsync();
+            int TotalEntregas = await _context.Entregas.CountAsync(e => e.ProveedorId == proveedor.Id);
             var OutputDto = new ProveedorOutputDto
             {
                 Id = proveedor.Id,
                 NombreEmpresa = proveedor.NombreEmpresa,
                 Cif = proveedor.Cif,
                 EstadoOperativo = proveedor.EstadoOperativo,
-                //falta total entregas = autocalculado de la foregin key de la tabla de entregas
+                TotalEntregas = TotalEntregas
             };
             return Ok(OutputDto);
         }
