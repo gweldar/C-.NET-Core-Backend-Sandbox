@@ -6,6 +6,6 @@ namespace EjerciciosApi.Models
         public string NombreEmpresa {get; set;} =string.Empty;
         public string Cif {get; set;}=string.Empty;  
         public bool EstadoOperativo {get; set;}
-        // falta el campo de la foreign key de la tabla de entregas, para ver todas
+        public ICollection<EntregaMateriaPrima> Entregas { get; set; } = new List<EntregaMateriaPrima>();
     }
 }
