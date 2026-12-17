@@ -7,5 +7,7 @@ namespace EjerciciosApi.Models
         public decimal PH { get; set; }
         public string Estado { get; set; } = string.Empty;
         public DateTime FechaInspeccion { get; set; } = DateTime.Now;
+        public int LoteProduccionId { get; set; }
+        public LoteProduccion? LoteProduccion { get; set; }
     }
 }
