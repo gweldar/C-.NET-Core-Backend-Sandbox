@@ -7,5 +7,6 @@ namespace EjerciciosApi.Models
         public decimal CantidadLitros { get; set; }  
         public bool Aprobado { get; set; }
         public DateTime FechaFabricacion { get; set; } = DateTime.Now;
+        public ICollection<ControlCalidad> ControlesCalidad { get; set; } = new List<ControlCalidad>();
     }
 }
