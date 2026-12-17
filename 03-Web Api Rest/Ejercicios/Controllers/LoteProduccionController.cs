@@ -25,7 +25,7 @@ namespace EjerciciosApi.Controllers
             else if (dto.CantidadLitros <0)
                 return BadRequest(new {Message = "La cantidad de litros no puede ser negativa"});
             
-            bool aprobado = dto.CantidadLitros >= 100;
+            bool aprobado = false; // Inicialmente, el lote no está aprobado hasta que se realicen los controles de calidad.
             var nuevoLoteProduccion = new LoteProduccion
             {
                 CodigoLote = dto.CodigoLote,
@@ -42,7 +42,9 @@ namespace EjerciciosApi.Controllers
                 Id = nuevoLoteProduccion.Id,
                 CodigoLote = nuevoLoteProduccion.CodigoLote,
                 CantidadLitros = nuevoLoteProduccion.CantidadLitros,
-                Aprobado = nuevoLoteProduccion.Aprobado
+                Aprobado = nuevoLoteProduccion.Aprobado,
+                FechaFabricacion = nuevoLoteProduccion.FechaFabricacion,
+                TotalControlesCalidad = 0 // Inicialmente, no hay controles de calidad asociados
             };
             return Ok(outputDto);
         }
@@ -57,7 +59,9 @@ namespace EjerciciosApi.Controllers
                     Id = lote.Id,
                     CodigoLote = lote.CodigoLote,
                     CantidadLitros = lote.CantidadLitros,
-                    Aprobado = lote.Aprobado
+                    Aprobado = lote.Aprobado,
+                    FechaFabricacion = lote.FechaFabricacion,
+                    TotalControlesCalidad = lote.ControlesCalidad.Count()
                 })
                 .ToListAsync();
             return Ok(lotesDto);
@@ -74,7 +78,9 @@ namespace EjerciciosApi.Controllers
                     Id = lote.Id,
                     CodigoLote = lote.CodigoLote,
                     CantidadLitros = lote.CantidadLitros,
-                    Aprobado = lote.Aprobado
+                    Aprobado = lote.Aprobado,
+                    FechaFabricacion = lote.FechaFabricacion,
+                    TotalControlesCalidad = lote.ControlesCalidad.Count()
                 })
                 .FirstOrDefaultAsync();
             if (lotesDto == null)
@@ -100,13 +106,15 @@ namespace EjerciciosApi.Controllers
             loteExistente.CantidadLitros = dto.CantidadLitros;
             loteExistente.Aprobado = false; // Reiniciamos el estado de aprobación al actualizar que el equipo de control de calidad revise nuevamente el lote.
             await _context.SaveChangesAsync();
-            
+            int TotalControlesCalidad = await _context.ControlesCalidad.CountAsync(c => c.LoteProduccionId == loteExistente.Id);
             var outputDto = new LoteProduccionOutputDto
             {
                 Id = loteExistente.Id,
                 CodigoLote = loteExistente.CodigoLote,
                 CantidadLitros = loteExistente.CantidadLitros,
-                Aprobado = loteExistente.Aprobado
+                Aprobado = loteExistente.Aprobado,
+                FechaFabricacion = loteExistente.FechaFabricacion,
+                TotalControlesCalidad = TotalControlesCalidad
             };
             return Ok(outputDto);
         }
@@ -123,6 +131,32 @@ namespace EjerciciosApi.Controllers
             // Guardamos los cambios en la base de datos
             await _context.SaveChangesAsync();
             return NoContent(); // Retorna un código de estado 204 Si se prefiere en el front end se puede añadir mensaje de confirmacion.
+        }
+        [HttpPut("{id}/aprobar")]
+        [Authorize(Roles = "Supervisor")]
+        public async Task<ActionResult<LoteProduccionOutputDto>> AprobarLote(int id)
+        {
+            var lote = await _context.LotesProduccion
+                .Include(l => l.ControlesCalidad)
+                .FirstOrDefaultAsync(l => l.Id == id);
+            if (lote == null)
+                return NotFound(new { mensaje = $"No se encontró el lote de producción con ID {id}." });
+            if (!lote.ControlesCalidad.Any())
+                return BadRequest(new { mensaje = "No se puede aprobar un lote sin controles de calidad registrados." });
+            if (lote.ControlesCalidad.Any(c => c.Estado != "CALIDAD APROBADA"))
+                return BadRequest(new { mensaje = "No se puede aprobar el lote porque tiene controles de calidad fuera de especificación." });
+            lote.Aprobado = true;
+            await _context.SaveChangesAsync();
+            var outputDto = new LoteProduccionOutputDto
+            {
+                Id = lote.Id,
+                CodigoLote = lote.CodigoLote,
+                CantidadLitros = lote.CantidadLitros,
+                Aprobado = lote.Aprobado,
+                FechaFabricacion = lote.FechaFabricacion,
+                TotalControlesCalidad = lote.ControlesCalidad.Count
+            };
+            return Ok(outputDto);
         }
     }
 } 
