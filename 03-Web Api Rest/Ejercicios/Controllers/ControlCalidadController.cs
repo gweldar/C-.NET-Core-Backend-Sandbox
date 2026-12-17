@@ -1,10 +1,13 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Authorization;
 using EjerciciosApi.Data;
 using EjerciciosApi.Models;
+using EjerciciosApi.Dtos;
 
 namespace EjerciciosApi.Controllers
 {
+    [Authorize]
     [ApiController]
     [Route("api/[controller]")]
     public class ControlCalidadController : ControllerBase
@@ -14,91 +17,156 @@ namespace EjerciciosApi.Controllers
         {
             _context = context;
         }
-        [HttpPost] // POST: api/ControlCalidad ponemos los datos a la base de datos
-        public async Task<IActionResult> ControlCalidad([FromBody] ControlCalidadInput input)
+        [HttpPost]
+        [Authorize(Roles = "Operario,Supervisor")]
+        public async Task<ActionResult<ControlCalidadOutputDto>> RegistrarControl([FromBody] ControlCalidadInputDto input)
         {
             if (string.IsNullOrWhiteSpace(input.NombreProducto))
-                return BadRequest(new { Message = "El nombre del producto es obligatorio." });
+                return BadRequest(new { mensaje = "El nombre del producto es obligatorio." });
+            var lote = await _context.LotesProduccion
+                .FirstOrDefaultAsync(l => l.Id == input.LoteProduccionId);
+            if (lote == null)
+                return NotFound(new { mensaje = $"No existe ningún lote de producción con ID {input.LoteProduccionId}." });
             string estado;
             if (input.PH >=3.8m && input.PH <=4.5m)
                 estado = "CALIDAD APROBADA";
             else
                 estado = "FUERA DE ESPECIFICACIÓN";
-            
-            var nuevoControlCalidad = new ControlCalidad
+            var nuevoControl = new ControlCalidad
             {
                 NombreProducto = input.NombreProducto,
                 PH = input.PH,
                 Estado = estado,
-                FechaInspeccion = DateTime.Now
+                FechaInspeccion = DateTime.Now,
+                LoteProduccionId = input.LoteProduccionId
             };
-            _context.ControlesCalidad.Add(nuevoControlCalidad);
+            _context.ControlesCalidad.Add(nuevoControl);
             await _context.SaveChangesAsync();
-            return Ok (new
+            var outputDto = new ControlCalidadOutputDto
             {
-                mensaje = "Control de calidad registrado exitosamente.",
-                controlCalidad = nuevoControlCalidad
-            });
+                Id = nuevoControl.Id,
+                NombreProducto = nuevoControl.NombreProducto,
+                PH = nuevoControl.PH,
+                Estado = nuevoControl.Estado,
+                FechaInspeccion = nuevoControl.FechaInspeccion,
+                LoteProduccionId = nuevoControl.LoteProduccionId,
+                CodigoLote = lote.CodigoLote
+            };
+            return Ok(outputDto);
         }
-        [HttpGet] // GET: api/ControlCalidad obtenemos todos los registros de la base de datos
-        public async Task<IActionResult> GetControlesCalidad()
+        [HttpGet]
+        [Authorize(Roles = "Operario,Supervisor")]
+        public async Task<ActionResult<IEnumerable<ControlCalidadOutputDto>>> GetControlesCalidad()
         {
-            var ControlesCalidad = await _context.ControlesCalidad.ToListAsync();
-            return Ok(ControlesCalidad);
+            var controlesDto = await _context.ControlesCalidad
+                .AsNoTracking()
+                .OrderByDescending(c => c.FechaInspeccion)
+                .Select(c => new ControlCalidadOutputDto
+                {
+                    Id = c.Id,
+                    NombreProducto = c.NombreProducto,
+                    PH = c.PH,
+                    Estado = c.Estado,
+                    FechaInspeccion = c.FechaInspeccion,
+                    LoteProduccionId = c.LoteProduccionId,
+                    CodigoLote = c.LoteProduccion!.CodigoLote
+                })
+                .ToListAsync();
+            return Ok(controlesDto);
         }
-        [HttpGet("{id}")] // GET: api/ControlCalidad/{id} obtenemos un registro por su id
-        public async Task<IActionResult> searchControlesCalidad(int id)
+        [HttpGet("{id}")]
+        [Authorize(Roles = "Operario,Supervisor")]
+        public async Task<ActionResult<ControlCalidadOutputDto>> GetControlPorId(int id)
         {
-            var ControlesCalidad = await _context.ControlesCalidad.FindAsync(id);
-            if (ControlesCalidad== null)
-                return NotFound(new {Message = "Control de calidad no encontrado."});
-
-            return Ok(ControlesCalidad);
+            var controlDto = await _context.ControlesCalidad
+                .AsNoTracking()
+                .Where(c => c.Id == id)
+                .Select(c => new ControlCalidadOutputDto
+                {
+                    Id = c.Id,
+                    NombreProducto = c.NombreProducto,
+                    PH = c.PH,
+                    Estado = c.Estado,
+                    FechaInspeccion = c.FechaInspeccion,
+                    LoteProduccionId = c.LoteProduccionId,
+                    CodigoLote = c.LoteProduccion!.CodigoLote
+                })
+                .FirstOrDefaultAsync();
+            if (controlDto == null)
+                return NotFound(new { mensaje = $"No se encontró el control de calidad con ID {id}." });
+            return Ok(controlDto);
         }
-        [HttpPut("{id}")] // PUT: api/ControlCalidad/{id} actualizamos un registro por su id
-        public async Task<IActionResult> ActualizarControl(int id, [FromBody] ControlCalidadInput input)
+        [HttpGet("lote/{loteProduccionId}")]
+        [Authorize(Roles = "Operario,Supervisor")]
+        public async Task<ActionResult<IEnumerable<ControlCalidadOutputDto>>> GetControlesPorLote(int loteProduccionId)
         {
-            var controlExistente = await _context.ControlesCalidad.FindAsync(id);
-            // Validamos si el control de calidad existe
+            var existeLote = await _context.LotesProduccion
+                .AnyAsync(l => l.Id == loteProduccionId);
+            if (!existeLote)
+                return NotFound(new { mensaje = $"No se encontró el lote de producción con ID {loteProduccionId}." });
+            var controlesDto = await _context.ControlesCalidad
+                .AsNoTracking()
+                .Where(c => c.LoteProduccionId == loteProduccionId)
+                .OrderByDescending(c => c.FechaInspeccion)
+                .Select(c => new ControlCalidadOutputDto
+                {
+                    Id = c.Id,
+                    NombreProducto = c.NombreProducto,
+                    PH = c.PH,
+                    Estado = c.Estado,
+                    FechaInspeccion = c.FechaInspeccion,
+                    LoteProduccionId = c.LoteProduccionId,
+                    CodigoLote = c.LoteProduccion!.CodigoLote
+                })
+                .ToListAsync();
+            return Ok(controlesDto);
+        }
+        [HttpPut("{id}")]
+        [Authorize(Roles = "Operario,Supervisor")]
+        public async Task<ActionResult<ControlCalidadOutputDto>> ActualizarControl(int id, [FromBody] ControlCalidadInputDto input)
+        {
+            var controlExistente = await _context.ControlesCalidad
+                .FirstOrDefaultAsync(c => c.Id == id);
             if (controlExistente == null)
-                return NotFound(new { Mensaje = $"No se encontró el control de calidad con ID {id}." });
-            //vuelvo a validar todo lo que valido en el post ya que lo voy a volver a postear
-            else if (string.IsNullOrWhiteSpace(input.NombreProducto))
-                return BadRequest(new { Mensaje = "El nombre del producto es obligatorio." });
+                return NotFound(new { mensaje = $"No se encontró el control de calidad con ID {id}." });
+            if (string.IsNullOrWhiteSpace(input.NombreProducto))
+                return BadRequest(new { mensaje = "El nombre del producto es obligatorio." });
+            var lote = await _context.LotesProduccion
+                .FirstOrDefaultAsync(l => l.Id == input.LoteProduccionId);
+            if (lote == null)
+                return NotFound(new { mensaje = $"No existe ningún lote de producción con ID {input.LoteProduccionId}." });
             string estado;
             if (input.PH >=3.8m && input.PH <=4.5m)
                 estado = "CALIDAD APROBADA";
             else
                 estado = "FUERA DE ESPECIFICACIÓN";
-            // Actualizamos los campos del control de calidad existente
             controlExistente.NombreProducto = input.NombreProducto;
             controlExistente.PH = input.PH;
             controlExistente.Estado = estado;
+            controlExistente.LoteProduccionId = input.LoteProduccionId;
             await _context.SaveChangesAsync();
-            return Ok(new
+            var outputDto = new ControlCalidadOutputDto
             {
-                Mensaje = "Control de calidad actualizado exitosamente.",
-                ControlCalidad = controlExistente
-            });
+                Id = controlExistente.Id,
+                NombreProducto = controlExistente.NombreProducto,
+                PH = controlExistente.PH,
+                Estado = controlExistente.Estado,
+                FechaInspeccion = controlExistente.FechaInspeccion,
+                LoteProduccionId = controlExistente.LoteProduccionId,
+                CodigoLote = lote.CodigoLote
+            };
+            return Ok(outputDto);
         }
         [HttpDelete("{id}")]
+        [Authorize(Roles = "Supervisor")]
         public async Task<IActionResult> EliminarControl(int id)
         {
             var controlExistente = await _context.ControlesCalidad.FindAsync(id);
             if (controlExistente == null)
-            {
-                return NotFound(new { Mensaje = $"No se encontró el control de calidad con ID {id} para eliminar." });
-            }
-            // .Remove me lo elimina y se lo mando a la bd desde _context
+                return NotFound(new { mensaje = $"No se encontró el control de calidad con ID {id} para eliminar." });
             _context.ControlesCalidad.Remove(controlExistente);
-            // Guardamos los cambios en la base de datos
             await _context.SaveChangesAsync();
-            return Ok(new { Mensaje = $"Control de calidad con ID {id} eliminado correctamente." });
+            return NoContent();
         }
-    }
-    public class ControlCalidadInput
-    {
-        public string NombreProducto { get; set; } = string.Empty;
-        public decimal PH { get; set; }
     }
 }
