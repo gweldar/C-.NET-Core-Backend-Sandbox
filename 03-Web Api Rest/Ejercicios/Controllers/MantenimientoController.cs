@@ -76,7 +76,7 @@ namespace EjerciciosApi.Controllers
             if (string.IsNullOrWhiteSpace(dto.NuevoEstado))
                 return BadRequest(new { mensaje = "El estado no puede estar vacío" });
             
-            estadoMantenimiento.Estado = dto.NuevoEstado;
+            estadoMantenimiento.Estado = dto.NuevoEstado.ToLower();
             await _context.SaveChangesAsync();
             var OutputDto = new OrdenMantenimientoOutputDto
             {
