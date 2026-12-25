@@ -5,6 +5,7 @@ using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.IdentityModel.Tokens;
+using EjerciciosApi.Middleware;
 // 1. CREACION DEL BUILDER (Configuracion del servidor y servicios)
 var builder = WebApplication.CreateBuilder(args);
 
@@ -52,7 +53,8 @@ builder.Services.AddAuthentication(options =>
 // 2. CONSTRUCCION DE LA APLICACION
 var app = builder.Build();
 
-// --- AQUI CONFIGURAMOS EL MIDDLEWARE (El tubo por donde pasan las peticiones HTTP) ---
+// --- AQUI CONFIGURAMOS EL MIDDLEWARE (El tubo por donde pasan las peticiones HTTP) ---7
+app.UseMiddleware<ExceptionMiddleware>();
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
