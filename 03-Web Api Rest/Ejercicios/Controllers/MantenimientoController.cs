@@ -49,21 +49,38 @@ namespace EjerciciosApi.Controllers
         }
         [HttpGet]
         [Authorize(Roles = "Operario,Supervisor")]
-        public async Task<ActionResult<IEnumerable<OrdenMantenimientoOutputDto>>> GetOrdenesMantenimiento()
+        public async Task<ActionResult<PagedResultDto<OrdenMantenimientoOutputDto>>> GetOrdenesMantenimiento(
+            [FromQuery] int page = 1,
+            [FromQuery] int pageSize = 10)
         {
-            var ordenesDto =await _context.OrdenesMantenimiento
-                .AsNoTracking()
-                .Select(OrdenesMantenimiento => new OrdenMantenimientoOutputDto
+            if (page < 1) page = 1;
+            if (pageSize < 1) pageSize = 10;
+            if (pageSize > 100) pageSize = 100;
+            var query = _context.OrdenesMantenimiento.AsNoTracking();
+            int totalItems = await query.CountAsync();
+            var items = await query
+                .OrderByDescending(o => o.FechaCreacion) // Importante ordenar siempre al paginar
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
+                .Select(o => new OrdenMantenimientoOutputDto
                 {
-                    Id = OrdenesMantenimiento.Id,
-                    Equipo = OrdenesMantenimiento.Equipo,
-                    Descripcion = OrdenesMantenimiento.Descripcion,
-                    Prioridad = OrdenesMantenimiento.Prioridad,
-                    Estado = OrdenesMantenimiento.Estado,
-                    FechaCreacion = OrdenesMantenimiento.FechaCreacion
+                    Id = o.Id,
+                    Equipo = o.Equipo,
+                    Descripcion = o.Descripcion,
+                    Prioridad = o.Prioridad,
+                    Estado = o.Estado,
+                    FechaCreacion = o.FechaCreacion
                 })
                 .ToListAsync();
-            return Ok(ordenesDto);
+            var resultado = new PagedResultDto<OrdenMantenimientoOutputDto>
+            {
+                Page = page,
+                PageSize = pageSize,
+                TotalItems = totalItems,
+                TotalPages = (int)Math.Ceiling(totalItems / (double)pageSize),
+                Items = items
+            };
+            return Ok(resultado);
         }
         [Authorize(Roles = "Supervisor")]
         [HttpPut("{id}/estado")]
